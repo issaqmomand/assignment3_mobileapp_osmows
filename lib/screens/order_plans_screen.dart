@@ -3,9 +3,13 @@ import 'package:flutter/material.dart';
 import '../database/database_helper.dart';
 import '../models/order_plan.dart';
 import '../utils/formatters.dart';
+import '../widgets/app_messages.dart';
+import '../widgets/confirm_delete_dialog.dart';
 import '../widgets/order_plan_card.dart';
+import 'order_planner_screen.dart';
 
 /// Query a plan by date and browse all saved plans (newest first).
+/// Plans can be edited or deleted from here.
 class OrderPlansScreen extends StatefulWidget {
   const OrderPlansScreen({super.key});
 
@@ -65,6 +69,34 @@ class _OrderPlansScreenState extends State<OrderPlansScreen> {
     setState(() => _queryResult = plan);
   }
 
+  /// Opens the planner in edit mode for [plan].
+  Future<void> _editPlan(OrderPlan plan) async {
+    final wasUpdated = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => OrderPlannerScreen(existingPlan: plan),
+      ),
+    );
+    if (wasUpdated != true) return;
+    await _refreshAll();
+    if (!mounted) return;
+    showAppMessage(context, 'Order plan updated');
+  }
+
+  /// Confirms, then deletes [plan] and its items.
+  Future<void> _deletePlan(OrderPlan plan) async {
+    final confirmed = await confirmDelete(
+      context,
+      title: 'Delete order plan?',
+      message:
+          'The plan for ${formatDisplayDate(plan.date)} will be removed.',
+    );
+    if (!confirmed) return;
+    await _db.deleteOrderPlan(plan.id!);
+    await _refreshAll();
+    if (!mounted) return;
+    showAppMessage(context, 'Order plan deleted');
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
@@ -93,6 +125,8 @@ class _OrderPlansScreenState extends State<OrderPlansScreen> {
               OrderPlanCard(
                 key: ValueKey('plan-${plan.id}'),
                 plan: plan,
+                onEdit: () => _editPlan(plan),
+                onDelete: () => _deletePlan(plan),
               ),
         ],
       ),
@@ -127,6 +161,8 @@ class _OrderPlansScreenState extends State<OrderPlansScreen> {
                   plan: result,
                   initiallyExpanded: true,
                   margin: EdgeInsets.zero,
+                  onEdit: () => _editPlan(result),
+                  onDelete: () => _deletePlan(result),
                 )
               else
                 Row(

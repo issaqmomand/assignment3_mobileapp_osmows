@@ -9,8 +9,11 @@ import '../widgets/app_messages.dart';
 
 /// Lets the user set a daily target cost, pick a date and choose food
 /// items without going over the target, then save the order plan.
+/// When [existingPlan] is given, the same screen edits that plan.
 class OrderPlannerScreen extends StatefulWidget {
-  const OrderPlannerScreen({super.key});
+  const OrderPlannerScreen({super.key, this.existingPlan});
+
+  final OrderPlan? existingPlan;
 
   @override
   State<OrderPlannerScreen> createState() => _OrderPlannerScreenState();
@@ -26,9 +29,16 @@ class _OrderPlannerScreenState extends State<OrderPlannerScreen> {
   bool _isLoading = true;
   bool _isSaving = false;
 
+  bool get _isEditing => widget.existingPlan != null;
+
   @override
   void initState() {
     super.initState();
+    final plan = widget.existingPlan;
+    if (plan != null) {
+      _targetController.text = plan.targetCost.toStringAsFixed(2);
+      _selectedDate = plan.date;
+    }
     _loadFoodItems();
   }
 
@@ -38,12 +48,21 @@ class _OrderPlannerScreenState extends State<OrderPlannerScreen> {
     super.dispose();
   }
 
-  /// Loads the menu items to choose from.
+  /// Loads the menu. When editing, re-selects the plan's items that
+  /// still exist on the menu.
   Future<void> _loadFoodItems() async {
     final items = await _db.getFoodItems();
     if (!mounted) return;
     setState(() {
       _foodItems = items;
+      final plan = widget.existingPlan;
+      if (plan != null) {
+        final menuIds = items.map((item) => item.id).toSet();
+        _selectedIds.addAll(plan.items
+            .map((item) => item.foodItemId)
+            .whereType<int>()
+            .where(menuIds.contains));
+      }
       _isLoading = false;
     });
   }
@@ -99,10 +118,11 @@ class _OrderPlannerScreenState extends State<OrderPlannerScreen> {
     }
   }
 
-  /// Saves the selection as a new order plan.
+  /// Saves a new plan, or updates the plan being edited.
   /// Only one plan is allowed per date.
   Future<void> _savePlan() async {
     final plan = OrderPlan(
+      id: widget.existingPlan?.id,
       date: _selectedDate,
       targetCost: _targetCost,
       items: _selectedItems
@@ -117,14 +137,21 @@ class _OrderPlannerScreenState extends State<OrderPlannerScreen> {
     setState(() => _isSaving = true);
     final planOnSameDate = await _db.getOrderPlanByDate(_selectedDate);
     if (!mounted) return;
-    if (planOnSameDate != null) {
+    if (planOnSameDate != null && planOnSameDate.id != plan.id) {
       setState(() => _isSaving = false);
       showAppMessage(
         context,
         'A plan already exists for ${formatShortDate(_selectedDate)}. '
-        'Pick another date.',
+        'Edit it from the Order Plans tab.',
         isError: true,
       );
+      return;
+    }
+
+    if (_isEditing) {
+      await _db.updateOrderPlan(plan);
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
       return;
     }
 
@@ -140,7 +167,7 @@ class _OrderPlannerScreenState extends State<OrderPlannerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return _isLoading
+    final content = _isLoading
         ? const Center(child: CircularProgressIndicator())
         : Column(
             children: [
@@ -151,6 +178,12 @@ class _OrderPlannerScreenState extends State<OrderPlannerScreen> {
               _buildSaveBar(),
             ],
           );
+
+    if (!_isEditing) return content;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Edit Order Plan')),
+      body: content,
+    );
   }
 
   Widget _buildPlanInputs() {
@@ -289,8 +322,8 @@ class _OrderPlannerScreenState extends State<OrderPlannerScreen> {
           width: double.infinity,
           child: FilledButton.icon(
             onPressed: canSave ? _savePlan : null,
-            icon: const Icon(Icons.add_task),
-            label: const Text('Save Order Plan'),
+            icon: Icon(_isEditing ? Icons.save : Icons.add_task),
+            label: Text(_isEditing ? 'Update Order Plan' : 'Save Order Plan'),
           ),
         ),
       ),

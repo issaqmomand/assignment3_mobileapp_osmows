@@ -167,6 +167,35 @@ class DatabaseHelper {
     return Future.wait(rows.map((row) => _attachItems(db, row)));
   }
 
+  /// Replaces a plan's date, target and items in one transaction.
+  Future<void> updateOrderPlan(OrderPlan plan) async {
+    final planId = plan.id;
+    if (planId == null) {
+      throw ArgumentError('Cannot update a plan that has no id.');
+    }
+    final db = await database;
+    await db.transaction((txn) async {
+      await txn.update(
+        tableOrderPlans,
+        plan.toMap(),
+        where: 'id = ?',
+        whereArgs: [planId],
+      );
+      await txn.delete(
+        tableOrderPlanItems,
+        where: 'plan_id = ?',
+        whereArgs: [planId],
+      );
+      await _insertPlanItems(txn, planId, plan.items);
+    });
+  }
+
+  /// Deletes a plan; its items are removed by ON DELETE CASCADE.
+  Future<int> deleteOrderPlan(int id) async {
+    final db = await database;
+    return db.delete(tableOrderPlans, where: 'id = ?', whereArgs: [id]);
+  }
+
   Future<void> _insertPlanItems(
     DatabaseExecutor executor,
     int planId,
