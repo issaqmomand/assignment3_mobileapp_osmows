@@ -3,11 +3,12 @@ import 'package:flutter/services.dart';
 
 import '../database/database_helper.dart';
 import '../models/food_item.dart';
+import '../models/order_plan.dart';
 import '../utils/formatters.dart';
 import '../widgets/app_messages.dart';
 
 /// Lets the user set a daily target cost, pick a date and choose food
-/// items without going over the target.
+/// items without going over the target, then save the order plan.
 class OrderPlannerScreen extends StatefulWidget {
   const OrderPlannerScreen({super.key});
 
@@ -23,6 +24,7 @@ class _OrderPlannerScreenState extends State<OrderPlannerScreen> {
   DateTime _selectedDate = DateUtils.dateOnly(DateTime.now());
   List<FoodItem> _foodItems = [];
   bool _isLoading = true;
+  bool _isSaving = false;
 
   @override
   void initState() {
@@ -97,6 +99,45 @@ class _OrderPlannerScreenState extends State<OrderPlannerScreen> {
     }
   }
 
+  /// Saves the selection as a new order plan.
+  /// Only one plan is allowed per date.
+  Future<void> _savePlan() async {
+    final plan = OrderPlan(
+      date: _selectedDate,
+      targetCost: _targetCost,
+      items: _selectedItems
+          .map((item) => OrderPlanItem(
+                foodItemId: item.id,
+                name: item.name,
+                cost: item.cost,
+              ))
+          .toList(),
+    );
+
+    setState(() => _isSaving = true);
+    final planOnSameDate = await _db.getOrderPlanByDate(_selectedDate);
+    if (!mounted) return;
+    if (planOnSameDate != null) {
+      setState(() => _isSaving = false);
+      showAppMessage(
+        context,
+        'A plan already exists for ${formatShortDate(_selectedDate)}. '
+        'Pick another date.',
+        isError: true,
+      );
+      return;
+    }
+
+    await _db.insertOrderPlan(plan);
+    if (!mounted) return;
+    setState(() {
+      _isSaving = false;
+      _selectedIds.clear();
+    });
+    showAppMessage(
+        context, 'Order plan saved for ${formatShortDate(plan.date)}');
+  }
+
   @override
   Widget build(BuildContext context) {
     return _isLoading
@@ -107,6 +148,7 @@ class _OrderPlannerScreenState extends State<OrderPlannerScreen> {
               _buildBudgetSummary(context),
               const Divider(height: 1),
               Expanded(child: _buildFoodList()),
+              _buildSaveBar(),
             ],
           );
   }
@@ -231,6 +273,27 @@ class _OrderPlannerScreenState extends State<OrderPlannerScreen> {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildSaveBar() {
+    final canSave = !_isSaving &&
+        _selectedIds.isNotEmpty &&
+        _targetCost > 0 &&
+        !_exceedsTarget(_totalCost);
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            onPressed: canSave ? _savePlan : null,
+            icon: const Icon(Icons.add_task),
+            label: const Text('Save Order Plan'),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -4,6 +4,7 @@ import '../theme/app_theme.dart';
 import '../widgets/app_logo.dart';
 import 'menu_screen.dart';
 import 'order_planner_screen.dart';
+import 'order_plans_screen.dart';
 
 /// Main shell: branded app bar plus bottom navigation between the
 /// planner, the menu and the saved order plans.
@@ -26,7 +27,7 @@ class _HomeScreenState extends State<HomeScreen> {
       case 1:
         return const MenuScreen();
       default:
-        return const _ComingSoonPage('Order Plans');
+        return const OrderPlansScreen();
     }
   }
 
@@ -65,29 +66,6 @@ class _HomeScreenState extends State<HomeScreen> {
             selectedIcon: Icon(Icons.receipt_long),
             label: 'Order Plans',
           ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Temporary page shown for features that are not built yet.
-class _ComingSoonPage extends StatelessWidget {
-  const _ComingSoonPage(this.title);
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const AppLogo(size: 96),
-          const SizedBox(height: 16),
-          Text(title, style: Theme.of(context).textTheme.headlineSmall),
-          const SizedBox(height: 8),
-          const Text(AppBrand.tagline),
         ],
       ),
     );
