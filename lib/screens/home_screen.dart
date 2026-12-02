@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_logo.dart';
 import 'menu_screen.dart';
+import 'order_planner_screen.dart';
 
 /// Main shell: branded app bar plus bottom navigation between the
 /// planner, the menu and the saved order plans.
@@ -21,7 +22,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildPage() {
     switch (_currentIndex) {
       case 0:
-        return const _ComingSoonPage('Plan Order');
+        return const OrderPlannerScreen();
       case 1:
         return const MenuScreen();
       default:
