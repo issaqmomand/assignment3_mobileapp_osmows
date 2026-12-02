@@ -110,6 +110,29 @@ class DatabaseHelper {
     return rows.map(FoodItem.fromMap).toList();
   }
 
+  /// Adds a new food item and returns its new id.
+  Future<int> insertFoodItem(FoodItem item) async {
+    final db = await database;
+    return db.insert(tableFoodItems, item.toMap());
+  }
+
+  /// Saves changes to an existing food item.
+  Future<int> updateFoodItem(FoodItem item) async {
+    final db = await database;
+    return db.update(
+      tableFoodItems,
+      item.toMap(),
+      where: 'id = ?',
+      whereArgs: [item.id],
+    );
+  }
+
+  /// Removes a food item. Saved plans keep their copy of its name/cost.
+  Future<int> deleteFoodItem(int id) async {
+    final db = await database;
+    return db.delete(tableFoodItems, where: 'id = ?', whereArgs: [id]);
+  }
+
   // ---------------------------------------------------------------------
   // Order plans
   // ---------------------------------------------------------------------
